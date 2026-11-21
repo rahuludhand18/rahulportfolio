@@ -1,10 +1,10 @@
-# Rahul R Udhand — Personal Portfolio & Rana AI
+# rahul-portfolio — Rahul R Udhand Personal Portfolio & Rana AI
 
-A modern, responsive personal portfolio website for **Rahul R Udhand** (Machine Learning & Backend Developer), featuring the **Rana AI** RAG assistant powered by FastAPI and ChromaDB.
+A modern, responsive personal portfolio website for **Rahul R Udhand** (Artificial Intelligence & Backend Developer), featuring the **Rana AI** RAG assistant powered by FastAPI and ChromaDB.
 
 ## Features
-- **Hero & Avatar Showcase**: Animated portrait halo, typewriter greeting, and direct resume download.
-- **About Me**: Machine Learning and Backend Developer professional profile.
+- **Hero & Avatar Showcase**: Animated Batman tactical halo, typewriter greeting, interactive anime/real photo flip, and direct resume download.
+- **About Me**: Artificial Intelligence and Backend Developer professional profile.
 - **Technical Skills**: Structured strictly from Rahul's resume (Generative AI, Backend, Python, PostgreSQL, ChromaDB, Docker, etc.).
 - **Interactive Projects**: AI and backend system highlights.
 - **Get In Touch**: Direct links for Email, Phone (+91 8748892197), LinkedIn, GitHub, and Resume PDF.
