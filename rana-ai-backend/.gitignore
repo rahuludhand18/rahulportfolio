@@ -1,0 +1,8 @@
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+rana_chroma_db/
+.env
+.env*.local

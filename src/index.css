@@ -2,52 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
-All colors MUST be HSL.
+/* Batman Stealth / Wayne Tech Dark Theme Design System.
+   Strict rule: NO YELLOW. Palette centers on pitch carbon black, 
+   chiseled armor slate, metallic gunmetal, and high-contrast stark silver.
 */
 
 @layer base {
   :root {
-    --background: 222 47% 3%;
-    --foreground: 250 100% 98%;
+    --background: 220 20% 3%;      /* #060709 */
+    --foreground: 210 20% 98%;     /* #f8fafc */
 
-    --card: 222 40% 8%;
-    --card-foreground: 250 100% 98%;
+    --card: 220 18% 7%;            /* #0d0f14 */
+    --card-foreground: 210 20% 98%;
 
-    --popover: 222 40% 8%;
-    --popover-foreground: 250 100% 98%;
+    --popover: 220 18% 7%;
+    --popover-foreground: 210 20% 98%;
 
-    --primary: 262 83% 68%;
-    --primary-foreground: 250 100% 98%;
+    --primary: 210 20% 96%;        /* #f1f5f9 stark silver */
+    --primary-foreground: 220 20% 4%;
 
-    --secondary: 222 40% 15%;
-    --secondary-foreground: 250 100% 98%;
+    --secondary: 220 15% 14%;      /* #1c1f26 gunmetal */
+    --secondary-foreground: 210 20% 98%;
 
-    --muted: 222 40% 15%;
-    --muted-foreground: 250 40% 70%;
+    --muted: 220 14% 13%;          /* #1a1d24 */
+    --muted-foreground: 215 16% 65%; /* #94a3b8 tactical slate text */
 
-    --accent: 262 83% 58%;
-    --accent-foreground: 250 100% 98%;
+    --accent: 220 16% 18%;         /* #242832 */
+    --accent-foreground: 210 20% 98%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 250 100% 98%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 20% 98%;
 
-    --border: 222 40% 20%;
-    --input: 222 40% 20%;
-    --ring: 262 83% 68%;
+    --border: 220 14% 16%;         /* #20242d */
+    --input: 220 14% 16%;
+    --ring: 215 20% 65%;
 
-    --radius: 1rem;
+    --radius: 0.85rem;
 
-    /* Custom tokens for portfolio */
-    --glow-purple: 262 83% 68%;
-    --glow-blue: 217 91% 60%;
-    --glass-bg: 250 100% 98%;
-    --glass-border: 250 100% 98%;
-
-    --hero-name-deep: 263 68% 46%;
-    --hero-name-royal: 263 71% 57%;
-    --hero-name-violet: 258 91% 68%;
-    --hero-violet-glow: 268 78% 55%;
+    /* Custom tactical tokens */
+    --bat-carbon: 220 20% 5%;
+    --bat-armor: 220 18% 8%;
+    --bat-border: 220 14% 18%;
+    --bat-steel: 215 20% 75%;
+    --bat-glow: 215 20% 50%;
   }
 }
 
@@ -57,45 +54,82 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased selection:bg-zinc-800 selection:text-white;
   }
 }
 
 @layer components {
+  /* Tactical stealth halo behind avatar */
   .avatar-halo {
     position: absolute;
     z-index: 0;
-    top: 43%;
+    top: 45%;
     left: 50%;
-    width: 132%;
-    height: 72%;
+    width: 130%;
+    height: 75%;
     transform: translate(-50%, -50%);
     background: radial-gradient(
       ellipse at center,
-      hsl(var(--hero-violet-glow) / 0.24) 0%,
-      hsl(var(--hero-violet-glow) / 0.1) 42%,
-      transparent 74%
+      rgba(148, 163, 184, 0.14) 0%,
+      rgba(71, 85, 105, 0.08) 35%,
+      transparent 72%
     );
-    filter: blur(34px);
+    filter: blur(32px);
     pointer-events: none;
   }
 
   .avatar-cutout {
     display: block;
-    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 78%, transparent 100%);
-    mask-image: linear-gradient(to bottom, black 0%, black 78%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 80%, transparent 100%);
+    mask-image: linear-gradient(to bottom, black 0%, black 80%, transparent 100%);
   }
 
+  /* Dynamic RGB flowing light animation for Rahul R Udhand's centered name */
   .hero-name {
     color: transparent;
-    background-image: linear-gradient(
-      105deg,
-      hsl(var(--hero-name-deep)) 0%,
-      hsl(var(--hero-name-royal)) 48%,
-      hsl(var(--hero-name-violet)) 100%
+    background: linear-gradient(
+      120deg,
+      #ff0055,
+      #ff5500,
+      #00e676,
+      #00d4ff,
+      #7000ff,
+      #ec4899,
+      #ff0055
     );
+    background-size: 300% auto;
     -webkit-background-clip: text;
     background-clip: text;
-    filter: drop-shadow(0 0 18px hsl(var(--hero-violet-glow) / 0.28));
+    animation: rgb-flow 7s linear infinite;
+  }
+
+  @keyframes rgb-flow {
+    0% {
+      background-position: 0% center;
+      filter: drop-shadow(0 0 20px rgba(255, 0, 85, 0.4));
+    }
+    33% {
+      background-position: 100% center;
+      filter: drop-shadow(0 0 22px rgba(0, 230, 118, 0.4));
+    }
+    66% {
+      background-position: 200% center;
+      filter: drop-shadow(0 0 22px rgba(0, 212, 255, 0.45));
+    }
+    100% {
+      background-position: 300% center;
+      filter: drop-shadow(0 0 20px rgba(255, 0, 85, 0.4));
+    }
+  }
+
+  /* Batman tactical armor card */
+  .bat-panel {
+    background: rgba(13, 15, 20, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(16px);
+  }
+
+  .bat-panel:hover {
+    border-color: rgba(148, 163, 184, 0.25);
   }
 }

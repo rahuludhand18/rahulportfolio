@@ -85,8 +85,8 @@ export default {
           "50%": { transform: "translateY(-20px)" },
         },
         "glow": {
-          "0%, 100%": { boxShadow: "0 0 20px rgba(139, 92, 246, 0.5)" },
-          "50%": { boxShadow: "0 0 40px rgba(139, 92, 246, 0.8)" },
+          "0%, 100%": { boxShadow: "0 0 20px rgba(255, 255, 255, 0.08)" },
+          "50%": { boxShadow: "0 0 35px rgba(255, 255, 255, 0.16)" },
         },
         "fade-in": {
           from: { opacity: "0", transform: "translateY(20px)" },
