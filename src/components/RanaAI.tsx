@@ -17,7 +17,7 @@ interface ChatMessage {
   content: string;
   sources?: string[];
   suggested_followups?: string[];
-  scroll_target?: "about" | "tech" | "projects" | "contact" | string | null;
+  scroll_target?: "about" | "experience" | "tech" | "projects" | "contact" | string | null;
   isError?: boolean;
 }
 
@@ -33,8 +33,10 @@ const TEASER_MESSAGES = [
   "Download Rahul's resume & see skills",
 ];
 
-const API_BASE_URL =
-  import.meta.env.VITE_RANA_API_URL || "http://localhost:8001";
+// Strips any accidental trailing slash from VITE_RANA_API_URL in Vercel
+const API_BASE = (
+  import.meta.env.VITE_RANA_API_URL || "http://localhost:8001"
+).replace(/\/+$/, "");
 
 export const RanaAI: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -43,10 +45,23 @@ export const RanaAI: React.FC = () => {
   const [teaserDismissed, setTeaserDismissed] = useState(false);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isWakingServer, setIsWakingServer] = useState(false);
+  const [backendOnline, setBackendOnline] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Silent wake-up ping for Render free-tier cold starts as soon as the site loads
+  useEffect(() => {
+    fetch(`${API_BASE}/health`)
+      .then((res) => {
+        if (res.ok) setBackendOnline(true);
+      })
+      .catch(() => {
+        setBackendOnline(false);
+      });
+  }, []);
 
   // Teaser bubble timer and rotation
   useEffect(() => {
@@ -86,6 +101,10 @@ export const RanaAI: React.FC = () => {
     const cleanId = targetId.toLowerCase().replace(/[^a-z0-9_-]/g, "");
     const elem = document.getElementById(cleanId);
     if (elem) {
+      // Minimize full-screen drawer on mobile so the visitor can see the scrolled section
+      if (window.innerWidth < 640) {
+        setIsOpen(false);
+      }
       elem.scrollIntoView({ behavior: "smooth" });
     }
   };
@@ -94,16 +113,21 @@ export const RanaAI: React.FC = () => {
     const query = (textToSend || inputMessage).trim();
     if (!query || isLoading) return;
 
-    // Check if user is asking for resume download directly
     const isDirectResumeRequest =
       query.toLowerCase().includes("download resume") ||
       query.toLowerCase() === "resume";
 
+    // Send only prior turns as history so the current query is not duplicated in the LLM prompt
+    const priorHistory = messages.slice(-6).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
     const userMsg: ChatMessage = { role: "user", content: query };
-    const updatedMessages = [...messages, userMsg];
-    setMessages(updatedMessages);
+    setMessages((prev) => [...prev, userMsg]);
     setInputMessage("");
     setIsLoading(true);
+    setIsWakingServer(false);
 
     if (isDirectResumeRequest) {
       setTimeout(() => {
@@ -126,19 +150,22 @@ export const RanaAI: React.FC = () => {
       return;
     }
 
-    try {
-      // Build conversation history for API
-      const conversationPayload = updatedMessages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
+    // Show a cold-start hint if Render takes more than 4 seconds to wake up
+    const wakeNoticeTimer = setTimeout(() => {
+      setIsWakingServer(true);
+    }, 4000);
 
-      const res = await fetch(`${API_BASE_URL}/api/chat`, {
+    const controller = new AbortController();
+    const requestTimeout = setTimeout(() => controller.abort(), 60000);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
-          query: query,
-          conversation_history: conversationPayload.slice(-6),
+          query,
+          conversation_history: priorHistory,
         }),
       });
 
@@ -147,6 +174,7 @@ export const RanaAI: React.FC = () => {
       }
 
       const data = await res.json();
+      setBackendOnline(true);
 
       const assistantMsg: ChatMessage = {
         role: "assistant",
@@ -157,24 +185,27 @@ export const RanaAI: React.FC = () => {
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Rana AI API Error:", err);
-      // Helpful fallback response if backend is offline
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
           content:
-            "Rahul R Udhand is a Machine Learning and Backend Developer with expertise in Python, LangChain, RAG architectures, ChromaDB, and Django.\n\nYou can download his official resume directly below or explore his featured projects above!",
-          sources: ["Rahul_R_Udhand_Resume.pdf"],
+            "Rana AI's backend server is waking up or temporarily unreachable. In the meantime:\n\n**Rahul R Udhand** is an Artificial Intelligence and Backend Developer skilled in Python, SQL, Generative AI, Prompt Engineering, LangChain, RAG pipelines, ChromaDB, and Django.\n\nYou can download his official resume below or jump straight to the Contact section.",
+          sources: ["Offline Fallback"],
           suggested_followups: [
             "Download Resume",
-            "What is his experience?",
+            "Who is Rahul?",
             "How can I contact Rahul?",
           ],
+          scroll_target: "contact",
         },
       ]);
     } finally {
+      clearTimeout(wakeNoticeTimer);
+      clearTimeout(requestTimeout);
+      setIsWakingServer(false);
       setIsLoading(false);
     }
   };
@@ -184,9 +215,11 @@ export const RanaAI: React.FC = () => {
   };
 
   const getScrollLabel = (target: string) => {
-    switch (target) {
+    switch (target.toLowerCase()) {
       case "about":
         return "Jump to About Section";
+      case "experience":
+        return "View Experience & Education";
       case "tech":
         return "View Technical Arsenal";
       case "projects":
@@ -204,8 +237,8 @@ export const RanaAI: React.FC = () => {
       {showTeaser && !isOpen && (
         <div
           className="fixed bottom-24 right-6 z-50 max-w-xs animate-fade-in
-                     bg-[#0d0f14] border border-zinc-700/80 text-zinc-200 
-                     px-4 py-2.5 rounded-2xl rounded-br-sm shadow-[0_0_30px_rgba(0,0,0,0.9)] 
+                     bg-[#0d0f14] border border-zinc-700/80 text-zinc-200
+                     px-4 py-2.5 rounded-2xl rounded-br-sm shadow-[0_0_30px_rgba(0,0,0,0.9)]
                      text-xs flex items-center gap-2.5 backdrop-blur-xl"
         >
           <Sparkles className="w-4 h-4 text-zinc-400 flex-shrink-0" />
@@ -234,16 +267,14 @@ export const RanaAI: React.FC = () => {
         aria-label="Toggle Rana AI Assistant"
         className="fixed bottom-6 right-6 z-50 group flex items-center justify-center focus:outline-none"
       >
-        {/* Subtle Stealth Ring */}
         <div className="absolute inset-0 rounded-full bg-zinc-800 blur-md opacity-40 group-hover:opacity-80 transition-opacity" />
-        
+
         <div className="relative w-14 h-14 rounded-full border-2 border-zinc-700/80 bg-[#0d0f14] p-0.5 shadow-[0_0_25px_rgba(0,0,0,0.9)] overflow-hidden transition-transform duration-300 group-hover:scale-105 active:scale-95">
           <img
             src={avatar}
             alt="Rana AI"
             className="w-full h-full object-cover object-top scale-110"
           />
-          {/* Subtle online status dot */}
           <span className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-[#0d0f14] shadow-[0_0_8px_#10b981]" />
         </div>
       </button>
@@ -272,8 +303,8 @@ export const RanaAI: React.FC = () => {
                   <h3 className="text-sm font-bold text-white tracking-wide font-mono">
                     Rana AI
                   </h3>
-                  <span className="inline-flex items-center px-1.5 py-0.2 text-[10px] font-mono font-medium rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
-                    RAG // LOCAL
+                  <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
+                    {backendOnline ? "RAG // LIVE" : "RAG // READY"}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-zinc-400 font-mono">
@@ -284,7 +315,6 @@ export const RanaAI: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1 text-zinc-400">
-              {/* Header Resume Download shortcut */}
               <a
                 href="/Rahul_R_Udhand_Resume.pdf"
                 download="Rahul_R_Udhand_Resume.pdf"
@@ -329,10 +359,10 @@ export const RanaAI: React.FC = () => {
                   </div>
                   <div className="space-y-2 bg-[#12151d] border border-zinc-800 p-3.5 rounded-2xl rounded-tl-sm text-zinc-200 leading-relaxed shadow-sm">
                     <p>
-                      Hey! I'm <strong className="text-white font-mono">Rana AI</strong>, Rahul's interactive portfolio assistant powered by local RAG.
+                      Hey! I'm <strong className="text-white font-mono">Rana AI</strong>, Rahul's interactive portfolio assistant powered by ChromaDB RAG.
                     </p>
                     <p className="text-xs text-zinc-400 font-mono">
-                      Ask me anything about Rahul's technical skills, experience, RAG pipelines, or download his resume!
+                      Ask me anything about Rahul's technical skills, experience, AI &amp; backend projects, or download his resume!
                     </p>
                   </div>
                 </div>
@@ -377,7 +407,6 @@ export const RanaAI: React.FC = () => {
                       msg.role === "user" ? "flex-row-reverse" : "flex-row"
                     }`}
                   >
-                    {/* Bot Avatar */}
                     {msg.role === "assistant" && (
                       <div className="w-7 h-7 rounded-full border border-zinc-700 overflow-hidden bg-black/60 flex-shrink-0 mt-0.5">
                         <img
@@ -388,7 +417,6 @@ export const RanaAI: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Message Bubble */}
                     <div
                       className={`rounded-2xl px-3.5 py-2.5 leading-relaxed text-sm ${
                         msg.role === "user"
@@ -407,12 +435,20 @@ export const RanaAI: React.FC = () => {
                               a: ({ href, children }) => (
                                 <a
                                   href={href}
-                                  download={href?.endsWith(".pdf") ? "Rahul_R_Udhand_Resume.pdf" : undefined}
-                                  target={href?.endsWith(".pdf") ? undefined : "_blank"}
+                                  download={
+                                    href?.endsWith(".pdf")
+                                      ? "Rahul_R_Udhand_Resume.pdf"
+                                      : undefined
+                                  }
+                                  target={
+                                    href?.endsWith(".pdf") ? undefined : "_blank"
+                                  }
                                   rel="noopener noreferrer"
                                   className="text-zinc-200 underline hover:text-white font-medium inline-flex items-center gap-1 font-mono"
                                 >
-                                  {href?.endsWith(".pdf") && <FileDown className="w-3.5 h-3.5 inline" />}
+                                  {href?.endsWith(".pdf") && (
+                                    <FileDown className="w-3.5 h-3.5 inline" />
+                                  )}
                                   {children}
                                 </a>
                               ),
@@ -425,10 +461,9 @@ export const RanaAI: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Sources, Resume Download, & Scroll Target for Assistant Messages */}
+                  {/* Sources, Resume Download, & Scroll Target */}
                   {msg.role === "assistant" && (
                     <div className="pl-9 space-y-2 w-full">
-                      {/* Direct Resume Download Action Button inside chat */}
                       {hasResumeMention && (
                         <div className="pt-1">
                           <a
@@ -442,7 +477,6 @@ export const RanaAI: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Sources badge */}
                       {msg.sources && msg.sources.length > 0 && (
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[10px] text-zinc-500 font-mono uppercase tracking-wider">
@@ -459,7 +493,6 @@ export const RanaAI: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Scroll Target button */}
                       {msg.scroll_target && (
                         <button
                           onClick={() => handleScrollToSection(msg.scroll_target!)}
@@ -470,7 +503,6 @@ export const RanaAI: React.FC = () => {
                         </button>
                       )}
 
-                      {/* Dynamic Follow-up Chips */}
                       {msg.suggested_followups &&
                         msg.suggested_followups.length > 0 &&
                         idx === messages.length - 1 &&
@@ -504,7 +536,11 @@ export const RanaAI: React.FC = () => {
                   />
                 </div>
                 <div className="bg-[#12151d] border border-zinc-800 px-3.5 py-2.5 rounded-2xl rounded-tl-sm flex items-center gap-1.5 shadow-sm">
-                  <span className="text-xs text-zinc-400 font-mono mr-1">Rana AI is querying neural context</span>
+                  <span className="text-xs text-zinc-400 font-mono mr-1">
+                    {isWakingServer
+                      ? "Waking up Rana AI server (first query takes ~30s)..."
+                      : "Rana AI is querying neural context"}
+                  </span>
                   <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:-0.3s]" />
                   <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:-0.15s]" />
                   <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce" />
@@ -531,7 +567,7 @@ export const RanaAI: React.FC = () => {
                 onChange={(e) => setInputMessage(e.target.value)}
                 placeholder="Query Rana AI on technical stack..."
                 disabled={isLoading}
-                className="flex-1 bg-zinc-900/90 border border-zinc-800 focus:border-zinc-600 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-600 transition-all disabled:opacity-50 font-mono text-xs"
+                className="flex-1 bg-zinc-900/90 border border-zinc-800 focus:border-zinc-600 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-600 transition-all disabled:opacity-50 font-mono"
               />
               <button
                 type="submit"

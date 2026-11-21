@@ -2,18 +2,35 @@ import os
 import base64
 from contextlib import asynccontextmanager
 from typing import Literal
-from fastapi import FastAPI
+from dotenv import load_dotenv
+from fastapi import FastAPI, Header, HTTPException, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from rag_engine import RanaRAGEngine
+
+load_dotenv()
+
+ADMIN_API_KEY = os.getenv("ADMIN_API_KEY")
+ALLOWED_ORIGINS = [
+    o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()
+]
+
+
+def verify_admin_key(x_admin_key: str | None = Header(default=None)):
+    """Protects admin and ingestion endpoints from unauthorized public access."""
+    if not ADMIN_API_KEY or x_admin_key != ADMIN_API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access forbidden: invalid or missing X-Admin-Key header.",
+        )
+
 
 rag_engine: RanaRAGEngine | None = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize ChromaDB and embedding model once on startup
     global rag_engine
     rag_engine = RanaRAGEngine()
     yield
@@ -21,11 +38,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Rana AI — Portfolio RAG API", lifespan=lifespan)
 
-# Restrict allow_origins to your Lovable / custom domain once deployed
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False if "*" in ALLOWED_ORIGINS else True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -37,8 +53,10 @@ class Message(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=1000)
+    message: str | None = None
+    query: str | None = None
     history: list[Message] = Field(default_factory=list)
+    conversation_history: list[Message] = Field(default_factory=list)
 
 
 class ChatResponse(BaseModel):
@@ -64,35 +82,31 @@ class ProjectPhotoUploadRequest(BaseModel):
     image: str
 
 
-@app.post("/api/upload-profile-photo")
+@app.post("/api/upload-profile-photo", dependencies=[Depends(verify_admin_key)])
 def upload_profile_photo(req: PhotoUploadRequest):
     try:
-        raw_data = req.image
-        if "," in raw_data:
-            raw_data = raw_data.split(",", 1)[1]
+        raw_data = req.image.split(",", 1)[1] if "," in req.image else req.image
         img_bytes = base64.b64decode(raw_data)
         target_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "public"))
         os.makedirs(target_dir, exist_ok=True)
-        file_path = os.path.join(target_dir, "profile.jpg")
-        with open(file_path, "wb") as f:
+        with open(os.path.join(target_dir, "profile.jpg"), "wb") as f:
             f.write(img_bytes)
         return {"status": "ok", "url": "/profile.jpg"}
     except Exception as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
 
-@app.post("/api/upload-project-photo")
+@app.post("/api/upload-project-photo", dependencies=[Depends(verify_admin_key)])
 def upload_project_photo(req: ProjectPhotoUploadRequest):
     try:
-        raw_data = req.image
-        if "," in raw_data:
-            raw_data = raw_data.split(",", 1)[1]
+        raw_data = req.image.split(",", 1)[1] if "," in req.image else req.image
         img_bytes = base64.b64decode(raw_data)
         safe_folder = "".join(c for c in req.folder if c.isalnum() or c in "-_")
-        target_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "public", "projects", safe_folder))
+        target_dir = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "public", "projects", safe_folder)
+        )
         os.makedirs(target_dir, exist_ok=True)
-        file_path = os.path.join(target_dir, "preview.jpg")
-        with open(file_path, "wb") as f:
+        with open(os.path.join(target_dir, "preview.jpg"), "wb") as f:
             f.write(img_bytes)
         return {"status": "ok", "url": f"/projects/{safe_folder}/preview.jpg"}
     except Exception as e:
@@ -101,13 +115,18 @@ def upload_project_photo(req: ProjectPhotoUploadRequest):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "bot": "Rana AI"}
+    return {
+        "status": "ok",
+        "bot": "Rana AI",
+        "embedding_mode": "gemini_api" if (rag_engine and rag_engine.use_api_embeddings) else "local_onnx",
+        "llm_provider": rag_engine.llm.provider if rag_engine else "uninitialized",
+    }
 
 
 @app.get("/api/resume")
 @app.get("/download-resume")
 def download_resume():
-    file_path = "AI and ML enginner only.pdf"
+    file_path = os.path.join(os.path.dirname(__file__), "AI and ML enginner only.pdf")
     if os.path.exists(file_path):
         return FileResponse(
             file_path,
@@ -120,14 +139,16 @@ def download_resume():
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     assert rag_engine is not None
+    user_query = (req.message or req.query or "").strip()
+    history_items = req.history or req.conversation_history
     result = rag_engine.answer(
-        query=req.message,
-        history=[m.model_dump() for m in req.history[-6:]],
+        query=user_query,
+        history=[m.model_dump() for m in history_items[-6:]],
     )
     return ChatResponse(**result)
 
 
-@app.post("/api/ingest")
+@app.post("/api/ingest", dependencies=[Depends(verify_admin_key)])
 def ingest(req: IngestRequest):
     assert rag_engine is not None
     rag_engine.add_document(req.id, req.topic, req.text, req.scroll_target)

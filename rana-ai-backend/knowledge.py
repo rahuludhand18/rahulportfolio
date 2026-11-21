@@ -114,7 +114,7 @@ KNOWLEDGE_CHUNKS = [
         "scroll_target": "projects",
         "followups": ["Tell me about Adaptive Learning", "Show me his top projects"],
         "text": (
-            "Morse Code Authentication System [GitHub: https://github.com/rahuludhand18/estate-flow-backend]: A contactless "
+            "Morse Code Authentication System [GitHub: https://github.com/rahuludhand18/Morse-Code-Bank-Authentication]: A contactless "
             "multi-factor authentication (MFA) system combining facial recognition, eye-blink Morse code decoding, and OTP via Python, OpenCV, and Dlib."
         ),
     },
@@ -151,7 +151,7 @@ KNOWLEDGE_CHUNKS = [
             "roles in Bengaluru or remote. You can reach him directly via: "
             "Email: rahulrudhand2003@gmail.com | Phone: +91 8748892197 | "
             "LinkedIn: https://www.linkedin.com/in/rahul-r-udhand-7342b9264/ | "
-            "GitHub: https://github.com/rahulrudhand."
+            "GitHub: https://github.com/rahuludhand18."
         ),
     },
     {
