@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    --background: 222 47% 3%;
+    --foreground: 250 100% 98%;
+
+    --card: 222 40% 8%;
+    --card-foreground: 250 100% 98%;
+
+    --popover: 222 40% 8%;
+    --popover-foreground: 250 100% 98%;
+
+    --primary: 262 83% 68%;
+    --primary-foreground: 250 100% 98%;
+
+    --secondary: 222 40% 15%;
+    --secondary-foreground: 250 100% 98%;
+
+    --muted: 222 40% 15%;
+    --muted-foreground: 250 40% 70%;
+
+    --accent: 262 83% 58%;
+    --accent-foreground: 250 100% 98%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 250 100% 98%;
+
+    --border: 222 40% 20%;
+    --input: 222 40% 20%;
+    --ring: 262 83% 68%;
+
+    --radius: 1rem;
+
+    /* Custom tokens for portfolio */
+    --glow-purple: 262 83% 68%;
+    --glow-blue: 217 91% 60%;
+    --glass-bg: 250 100% 98%;
+    --glass-border: 250 100% 98%;
+
+    --hero-name-deep: 263 68% 46%;
+    --hero-name-royal: 263 71% 57%;
+    --hero-name-violet: 258 91% 68%;
+    --hero-violet-glow: 268 78% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer components {
+  .avatar-halo {
+    position: absolute;
+    z-index: 0;
+    top: 43%;
+    left: 50%;
+    width: 132%;
+    height: 72%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(
+      ellipse at center,
+      hsl(var(--hero-violet-glow) / 0.24) 0%,
+      hsl(var(--hero-violet-glow) / 0.1) 42%,
+      transparent 74%
+    );
+    filter: blur(34px);
+    pointer-events: none;
+  }
+
+  .avatar-cutout {
+    display: block;
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, black 0%, black 78%, transparent 100%);
+  }
+
+  .hero-name {
+    color: transparent;
+    background-image: linear-gradient(
+      105deg,
+      hsl(var(--hero-name-deep)) 0%,
+      hsl(var(--hero-name-royal)) 48%,
+      hsl(var(--hero-name-violet)) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: drop-shadow(0 0 18px hsl(var(--hero-violet-glow) / 0.28));
+  }
+}
